@@ -130,6 +130,7 @@
     opacity:0;
   }
   .photo-item img { position:relative; z-index:1; }
+  .photo-item video { position:relative; z-index:1; }
   .photo-item:hover { scale: 1.06; rotate: calc(var(--tilt) + 1deg); translate: 0 -3px;
     box-shadow:0 18px 55px rgba(255,111,168,.32), 0 10px 30px rgba(199,125,255,.22);
     filter: saturate(1.05) contrast(1.02);
@@ -149,6 +150,10 @@
     to { transform: translateX(45%) rotate(10deg); }
   }
   .photo-item img { width:100%;height:100%;object-fit:cover; }
+  .photo-item video { width:100%;height:100%;object-fit:cover; }
+  .media-play { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; z-index:4; pointer-events:none; }
+  .media-play span { width:54px;height:54px;border-radius:999px; background:rgba(0,0,0,.35); color:white; display:flex; align-items:center; justify-content:center; font-size:1.6rem; backdrop-filter: blur(2px); transition: transform .2s ease, background .2s ease; }
+  .photo-item:hover .media-play span { transform:scale(1.05); background:rgba(0,0,0,.45); }
   .photo-del { position:absolute;top:8px;right:8px;background:rgba(255,255,255,.9);border:none;border-radius:50%;width:28px;height:28px;font-size:.9rem;cursor:pointer;opacity:0;transition:opacity .2s; z-index:5; }
   .photo-item:hover .photo-del { opacity:1; }
   .photo-cap { position:absolute;bottom:0;left:0;right:0;background:linear-gradient(transparent,rgba(155,93,229,.8));color:white;font-family:'Dancing Script',cursive;font-size:1rem;padding:20px 10px 8px;opacity:0;transition:opacity .3s;text-align:center; z-index:4; }
@@ -163,6 +168,7 @@
   .lightbox { display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:1000;align-items:center;justify-content:center;backdrop-filter:blur(5px); }
   .lightbox.active { display:flex; }
   .lightbox img { max-width:90vw;max-height:85vh;border-radius:20px;box-shadow:0 30px 80px rgba(0,0,0,.5);animation:lbIn .3s ease; }
+  .lightbox video { max-width:90vw;max-height:85vh;border-radius:20px;box-shadow:0 30px 80px rgba(0,0,0,.5);animation:lbIn .3s ease; }
   @keyframes lbIn { from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)} }
   .lb-close { position:fixed;top:20px;right:25px;color:white;font-size:2rem;cursor:pointer;background:none;border:none;z-index:1001; }
 
@@ -312,10 +318,14 @@
 <div class="cursor" id="cursor"></div>
 <div class="cursor-trail" id="cursorTrail"></div>
 <button class="music-btn" id="musicBtn" title="Musique">🎵</button>
-<audio id="bgTrack" preload="auto" loop src="Happy Birthday.mp3"></audio>
+<audio id="bgTrack" preload="auto" loop src="Happy%20Birthday.mp3"></audio>
 <div class="nav-dots" id="navDots"></div>
 <div class="toast" id="toast"></div>
-<div class="lightbox" id="lightbox"><button class="lb-close" id="lbClose">✕</button><img id="lbImg" src="" alt=""></div>
+<div class="lightbox" id="lightbox">
+  <button class="lb-close" id="lbClose">✕</button>
+  <img id="lbImg" src="" alt="" style="display:none">
+  <video id="lbVideo" controls playsinline style="display:none"></video>
+</div>
 
 <!-- HERO -->
 <section id="hero">
@@ -417,11 +427,9 @@
 
 <!-- GALLERY -->
 <section id="gallery-section">
-  <h2 class="gallery-title reveal">📸 La beauté que tu es 🫰🏽❤️</h2>
-    <span style="font-size:3rem;display:block;margin-bottom:10px"></span>
-    <p style="color:#9b7abf;font-family:'Nunito',sans-serif"><strong></strong><br> 💕</p>
-  </div>
-  <div class="photo-grid" id="photoGrid"></div>
+  <h2 class="gallery-title reveal">📸 Nos souvenirs 💕</h2>
+  <p class="gallery-sub reveal">Photos &amp; vidéos — clique pour agrandir.</p>
+  <div class="photo-grid" id="photoGrid" aria-label="Souvenirs"></div>
 </section>
 
 <!-- GAME -->
@@ -739,13 +747,28 @@ for (let i=0;i<8;i++) { const h=document.createElement('div'); h.classList.add('
 
 // ===== GALLERY =====
 const dropZone=document.getElementById('dropZone'), fi=document.getElementById('fileInput'), pg=document.getElementById('photoGrid');
-let photoN=0;
+let mediaN=0;
 const caps=['Notre meilleur souvenir 💕','On adore ça 🌸','Trop beau ce moment ✨','Pour toujours 💖','Inoubliable 🌟','On était trop bien 🎉','Best day ever 💫','Toujours ensemble 💗'];
 
-// 👉 Ajoute tes photos ici (mets les fichiers dans un dossier `photos/` à côté du HTML)
-// Exemple: { src: 'photos/01.jpg', caption: 'Notre voyage ✨' }
-const PRESET_PHOTOS = [
-  // { src: 'photos/01.jpg', caption: 'Un souvenir ✨' },
+// 👉 Tes souvenirs (fichiers dans `assets/`)
+// Tu peux mettre des strings ou des objets: { src, caption, type: 'image'|'video' }
+const PRESET_MEDIA = [
+  'assets/WhatsApp Image 2026-03-11 at 19.17.04 - Copie.jpeg',
+  'assets/WhatsApp Image 2026-03-11 at 19.17.12 - Copie.jpeg',
+  'assets/WhatsApp Video 2026-03-11 at 19.16.54 - Copie.mp4',
+  'assets/WhatsApp Video 2026-03-11 at 19.16.55 - Copie.mp4',
+  'assets/WhatsApp Video 2026-03-11 at 19.16.57 - Copie.mp4',
+  'assets/WhatsApp Video 2026-03-11 at 19.16.58 - Copie.mp4',
+  'assets/WhatsApp Video 2026-03-11 at 19.16.58.mp4',
+  'assets/WhatsApp Video 2026-03-11 at 19.16.59 - Copie.mp4',
+  'assets/WhatsApp Video 2026-03-11 at 19.17.02.mp4',
+  'assets/WhatsApp Video 2026-03-11 at 19.17.04.mp4',
+  'assets/WhatsApp Video 2026-03-11 at 19.17.06.mp4',
+  'assets/WhatsApp Video 2026-03-11 at 19.17.10 - Copie.mp4',
+  'assets/WhatsApp Video 2026-03-11 at 19.17.11 - Copie.mp4',
+  'assets/WhatsApp Video 2026-03-11 at 19.17.12 - Copie.mp4',
+  'assets/WhatsApp Video 2026-03-11 at 19.17.13 - Copie.mp4',
+  'assets/WhatsApp Video 2026-03-11 at 19.17.15 - Copie.mp4',
 ];
 
 if (dropZone && fi) {
@@ -756,15 +779,76 @@ if (dropZone && fi) {
   fi.addEventListener('change',e=>handleFiles(e.target.files));
 }
 
-function handleFiles(files) { Array.from(files).forEach(f=>{if(!f.type.startsWith('image/'))return;const r=new FileReader();r.onload=e=>addPhoto(e.target.result);r.readAsDataURL(f);}); }
+function handleFiles(files) {
+  Array.from(files).forEach(f=>{
+    if(!f.type.startsWith('image/')) return;
+    const r=new FileReader();
+    r.onload=e=>addMedia(e.target.result);
+    r.readAsDataURL(f);
+  });
+}
 
-function addPhoto(src, caption=null, opts={}) {
+function safeUrl(src) { return typeof src === 'string' ? encodeURI(src) : src; }
+function isVideoSrc(src) { return /\.mp4(\?|#|$)/i.test(src); }
+
+function openLightbox(src, type) {
+  const lb = document.getElementById('lightbox');
+  const lbImg = document.getElementById('lbImg');
+  const lbVideo = document.getElementById('lbVideo');
+  if (!lb) return;
+
+  const u = safeUrl(src);
+  if (type === 'video') {
+    if (lbImg) { lbImg.style.display='none'; lbImg.src=''; }
+    if (lbVideo) {
+      lbVideo.style.display='block';
+      lbVideo.src = u;
+      lbVideo.currentTime = 0;
+      lbVideo.play?.().catch(()=>{});
+    }
+  } else {
+    if (lbVideo) { lbVideo.pause?.(); lbVideo.removeAttribute('src'); lbVideo.load?.(); lbVideo.style.display='none'; }
+    if (lbImg) { lbImg.style.display='block'; lbImg.src = u; }
+  }
+  lb.classList.add('active');
+}
+
+function closeLightbox() {
+  const lb = document.getElementById('lightbox');
+  const lbImg = document.getElementById('lbImg');
+  const lbVideo = document.getElementById('lbVideo');
+  lb?.classList.remove('active');
+  if (lbVideo) { lbVideo.pause?.(); lbVideo.removeAttribute('src'); lbVideo.load?.(); lbVideo.style.display='none'; }
+  if (lbImg) { lbImg.src=''; lbImg.style.display='none'; }
+}
+
+function addMedia(src, caption=null, opts={}) {
   const { silent=false } = opts || {};
+  const type = opts?.type ?? (isVideoSrc(src) ? 'video' : 'image');
+
   const item=document.createElement('div'); item.classList.add('photo-item');
+  item.dataset.type = type;
   item.style.setProperty('--tilt', `${(Math.random()*10-5).toFixed(2)}deg`);
-  item.style.animationDelay = `${(photoN*.08).toFixed(2)}s, ${(Math.random()*.9).toFixed(2)}s`;
+  item.style.animationDelay = `${(mediaN*.08).toFixed(2)}s, ${(Math.random()*.9).toFixed(2)}s`;
   item.style.animationDuration = `.65s, ${(5.8+Math.random()*3.8).toFixed(2)}s`;
-  const img=document.createElement('img'); img.src=src;
+
+  let mediaEl = null;
+  if (type === 'video') {
+    const v=document.createElement('video');
+    v.src=safeUrl(src);
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = 'metadata';
+    v.addEventListener('mouseenter',()=>{ v.play?.().catch(()=>{}); });
+    v.addEventListener('mouseleave',()=>{ v.pause?.(); try{ v.currentTime=0; } catch{} });
+    mediaEl = v;
+  } else {
+    const img=document.createElement('img');
+    img.src=safeUrl(src);
+    img.loading='lazy';
+    mediaEl = img;
+  }
+
   const del=document.createElement('button'); del.classList.add('photo-del'); del.textContent='✕';
   del.addEventListener('click',e=>{
     e.stopPropagation();
@@ -776,28 +860,38 @@ function addPhoto(src, caption=null, opts={}) {
     setTimeout(()=>item.remove(),300);
     showToast('🗑️ Supprimée');
   });
-  const cap=document.createElement('div'); cap.classList.add('photo-cap'); cap.textContent=(caption ?? caps[photoN%caps.length]);
-  item.append(img,del,cap);
-  item.addEventListener('click',()=>{document.getElementById('lbImg').src=src;document.getElementById('lightbox').classList.add('active');});
-  pg.appendChild(item); photoN++;
+
+  const cap=document.createElement('div'); cap.classList.add('photo-cap'); cap.textContent=(caption ?? caps[mediaN%caps.length]);
+
+  if (type === 'video') {
+    const play=document.createElement('div'); play.className='media-play';
+    const s=document.createElement('span'); s.textContent='▶';
+    play.appendChild(s);
+    item.append(mediaEl,play,del,cap);
+  } else {
+    item.append(mediaEl,del,cap);
+  }
+
+  item.addEventListener('click',()=>openLightbox(src, type));
+  pg.appendChild(item); mediaN++;
   if(!silent) {
-    showToast('📸 Photo ajoutée !');
+    showToast('📸 Souvenir ajouté !');
     if(ac&&musicOn) note(NOTES.E5,ac.currentTime,.2,.08);
   }
 }
 
-function loadPresetPhotos() {
-  if (!pg || !Array.isArray(PRESET_PHOTOS) || PRESET_PHOTOS.length===0) return;
-  PRESET_PHOTOS.forEach(p => {
+function loadPresetMedia() {
+  if (!pg || !Array.isArray(PRESET_MEDIA) || PRESET_MEDIA.length===0) return;
+  PRESET_MEDIA.forEach(p => {
     if (!p) return;
-    if (typeof p === 'string') addPhoto(p, null, {silent:true});
-    else if (p.src) addPhoto(p.src, p.caption ?? null, {silent:true});
+    if (typeof p === 'string') addMedia(p, null, {silent:true});
+    else if (p.src) addMedia(p.src, p.caption ?? null, {silent:true, type:p.type});
   });
 }
-loadPresetPhotos();
+loadPresetMedia();
 
-document.getElementById('lbClose').addEventListener('click',()=>document.getElementById('lightbox').classList.remove('active'));
-document.getElementById('lightbox').addEventListener('click',e=>{if(e.target===e.currentTarget)e.currentTarget.classList.remove('active');});
+document.getElementById('lbClose')?.addEventListener('click', closeLightbox);
+document.getElementById('lightbox')?.addEventListener('click', e => { if (e.target===e.currentTarget) closeLightbox(); });
 
 // ===== GAME =====
 const GRID=18, GIFTS=6;
